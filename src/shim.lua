@@ -27,32 +27,82 @@ local function check_config_exists(val, config)
     return true
 end
 
+-- Shim bindClass
+local function bind_class(func)
+    shim.bindClass = function(name)
+        if name == "void" then
+            return shim.void
+        elseif name == "boolean" then
+            return shim.boolean
+        elseif name == "char" then
+            return shim.char
+        elseif name == "byte" then
+            return shim.byte
+        elseif name == "short" then
+            return shim.short
+        elseif name == "int" then
+            return shim.int
+        elseif name == "long" then
+            return shim.long
+        elseif name == "float" then
+            return shim.float
+        elseif name == "double" then
+            return shim.double
+        else
+            return func(name)
+        end
+    end
+end
+
+-- Primitive types
+local function shim_primitive_types()
+    shim.void = shim.bindClass("java.lang.Void").TYPE
+    shim.boolean = shim.bindClass("java.lang.Boolean").TYPE
+    shim.char = shim.bindClass("java.lang.Character").TYPE
+    shim.byte = shim.bindClass("java.lang.Byte").TYPE
+    shim.short = shim.bindClass("java.lang.Short").TYPE
+    shim.int = shim.bindClass("java.lang.Integer").TYPE
+    shim.long = shim.bindClass("java.lang.Long").TYPE
+    shim.float = shim.bindClass("java.lang.Float").TYPE
+    shim.double = shim.bindClass("java.lang.Double").TYPE
+end
+
 local platform = {
     ["jasonsantos/luajava"] = function()
         if check_config(luajava, {
-            _COPYRIGHT = "Copyright (C) 2003-2007 Kepler Project",
-            _DESCRIPTION = "LuaJava is a script tool for Java",
-            _NAME = "LuaJava",
-            _VERSION = "1.1"
-        }) and check_config_exists(luajava, {
-            "bindClass",
-            "new",
-           "newInstance",
-           "loadLib",
-           "createProxy"
-        }) and check_config_exists(registry, {
-            "__JNIEnv",
-            "LuaJavaStateIndex"
-        }) and check_config_exists(getmetatable(luajava.bindClass("java.lang.Object")), {
-            "__index",
-            "__newindex",
-            "__gc",
-            "__IsJavaObject"
-        }) then
+                _COPYRIGHT = "Copyright (C) 2003-2007 Kepler Project",
+                _DESCRIPTION = "LuaJava is a script tool for Java",
+                _NAME = "LuaJava",
+                _VERSION = "1.1"
+            }) and check_config_exists(luajava, {
+                "bindClass",
+                "new",
+                "newInstance",
+                "loadLib",
+                "createProxy"
+            }) and check_config_exists(registry, {
+                "__JNIEnv",
+                "LuaJavaStateIndex"
+            }) and check_config_exists(getmetatable(), {
+                "__index",
+                "__newindex",
+                "__gc",
+                "__IsJavaObject"
+            }) then
             return function()
-                
+                shim.bindClass = bind_class(luajava.bindClass)
+                shim.bindMethod = function(class, methodName, ...)
+                    local methodTypes = {...}
+                    if methodName == "new" then
+                        return function(...)
+                            return luajava.new(class, ...)
+                        end
+                    end
+                    return function(object, ...)
+                    end
+                end
+                shim_primitive_types()
             end
         end
     end
 }
-
